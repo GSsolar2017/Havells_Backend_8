@@ -1,0 +1,456 @@
+1) ab mujhe batao ki jaise data dynamodb me save hone lage ga HavellsHt to sahi baki ki sites me kaise connect karunga kon kon si files me mujhe kya karna hoga 
+
+================================================================================================================================
+
+
+
+Haan. Jab baaki sites ka data DynamoDB me save hone lage, frontend mostly ready hai. Aapko mainly backend me site config + same APIs connect karni hongi.
+1. Backend me site config
+File: constants/sites.js
+Har site ka tableName, deviceId, siteName correct hona chahiye:
+ltPlant: {
+   siteName: "LT Plant",
+   tableName: "wattmon_Havells_Alw_LT1",
+   deviceId: "Havells-Alw_LT1_44-B7-D0-9E-A7-14"
+}
+Isi tarah:
+havellsHt
+ltPlant
+lt2Plant
+insPlant
+wire1Plant
+wire2Plant
+ehvPlant
+2. Backend APIs same siteId support karein
+Ye APIs sab sites ke liye dynamic honi chahiye:
+GET /api/live/:siteId
+GET /api/:siteId
+GET /api/:siteId/solar-generation?date=YYYY-MM-DD
+GET /api/:siteId/energy-sources?date=YYYY-MM-DD
+GET /api/:siteId/live-inverters?date=YYYY-MM-DD
+GET /api/inverter-generation/:siteId?date=YYYY-MM-DD
+GET /api/inverter-live/:siteId
+Aap frontend se ltPlant, lt2Plant, insPlant, wire1Plant, wire2Plant, ehvPlant ye siteId bhej rahe ho.
+3. Frontend me site list
+File:
+C:\Users\vishw\Documents\Codex\2026-06-10\files-mentioned-by-the-user-screenshot\outputs\solar-monitoring-dashboard\src\data\sitesData.js
+Yahan already sites added hain. Bas apiSiteId backend wale key se match hona chahiye:
+{
+  id: "havells-lt1",
+  apiSiteId: "ltPlant",
+  name: "Havells LT-1",
+  shortName: "HAVELLS_LT1",
+  backendEnabled: true
+}
+4. Frontend API service
+File:
+src/services/havellsApi.js
+Isme ye set already hai:
+const HAVELL_PLANT_SITE_IDS = new Set([
+  "havellsHt",
+  "ltPlant",
+  "lt2Plant",
+  "insPlant",
+  "wire1Plant",
+  "wire2Plant",
+  "ehvPlant"
+]);
+Agar future me new site add karni ho to yahan bhi add karna.
+5. Dashboard API flow
+File:
+src/features/dashboard/DashboardPage.jsx
+Yahan selected site ke hisab se automatic APIs call hoti hain. Aapko usually kuch change nahi karna padega.
+6. Redux site handling
+File:
+src/features/devices/devicesSlice.js
+Yahan bhi same plant sites ka set hai:
+const HAVELL_PLANT_SITE_IDS = new Set([...]);
+New dynamic site add ho to yahan add karna.
+7. Access/login mapping
+File:
+src/utils/siteAccess.js
+Agar user login ke hisab se site access dena hai, yahan mapping add/update karo:
+havellsLt1: "ltPlant",
+havellsLt2: "lt2Plant",
+havellsIns: "insPlant"
+Aur master user ke allowed sites me bhi keys honi chahiye.
+8. MPPT table visibility
+File:
+src/features/dashboard/components/InverterLiveSection.jsx
+Abhi MPPT table sirf yahan dikhegi:
+"havellsHt",
+"ltPlant",
+"insPlant",
+"wire2Plant",
+"sricity"
+Agar kisi aur site me MPPT table chahiye to MPPT_TABLE_SITE_IDS me add kar dena.
+Short me: backend constants/sites.js me table/device correct karo, APIs ko dynamic siteId se query karne do, aur frontend me apiSiteId same rakho. Frontend already multi-site ke liye prepared hai.
+===============================================================================================================================
+
+
+
+
+
+
+2) or jaise new sites add karni hogi to kya process hai
+==============================================================================================================================
+
+New site add karne ka clean process ye rakho:
+1. Backend me site add karo
+File: constants/sites.js
+newSiteKey: {
+   siteName: "New Site Name",
+   tableName: "dynamodb_table_name",
+   deviceId: "device_id_from_payload"
+}
+Example:
+plantX: {
+   siteName: "Plant X",
+   tableName: "wattmon_Plant_X",
+   deviceId: "Plant_X_44-B7-D0-XX-XX-XX"
+}
+2. Backend APIs test karo
+Postman me ye APIs check karo:
+GET /api/live/plantX
+GET /api/plantX
+GET /api/plantX/solar-generation?date=2026-07-03
+GET /api/plantX/energy-sources?date=2026-07-03
+GET /api/plantX/live-inverters?date=2026-07-03
+GET /api/inverter-live/plantX
+GET /api/inverter-generation/plantX?date=2026-07-03
+Agar sab response de rahe hain to frontend connect easy hai.
+3. Frontend site list me add karo
+File:
+src/data/sitesData.js
+{
+  id: "plant-x",
+  apiSiteId: "plantX",
+  name: "Plant X",
+  shortName: "PLANT_X",
+  location: "Alwar, Rajasthan",
+  coordinates: { latitude: 27.553, longitude: 76.6346 },
+  capacity: "Configured in backend",
+  status: "active",
+  backendEnabled: true,
+  lastUpdated: "Waiting for live data",
+  weather: { temperature: 0, humidity: 0, condition: "--" },
+  cards: [],
+  graphs: []
+}
+apiSiteId exactly backend wale key ke same hona chahiye.
+4. Frontend plant set me add karo
+3 files me plantX add karo:
+src/services/havellsApi.js
+const HAVELL_PLANT_SITE_IDS = new Set([
+  ...
+  "plantX"
+]);
+src/features/devices/devicesSlice.js
+const HAVELL_PLANT_SITE_IDS = new Set([
+  ...
+  "plantX"
+]);
+src/features/dashboard/DashboardPage.jsx
+const HAVELL_PLANT_SITE_IDS = new Set([
+  ...
+  "plantX"
+]);
+5. Login/access mapping add karo
+File:
+src/utils/siteAccess.js
+Alias add karo:
+plantX: "plantX",
+havellsPlantX: "plantX"
+Agar master user ko access chahiye to backend DynamoDB user me siteId set me "plantX" add karo.
+Single-site user ke liye DynamoDB me:
+{
+  "username": "plantXUser",
+  "password": "Havells@123",
+  "role": "user",
+  "siteId": "plantX"
+}
+6. MPPT table chahiye ya nahi decide karo
+File:
+src/features/dashboard/components/InverterLiveSection.jsx
+Agar new site me MPPT Voltages & String Currents table dikhani hai:
+const MPPT_TABLE_SITE_IDS = new Set([
+  ...
+  "plantX"
+]);
+Agar nahi chahiye to add mat karo.
+7. Final test
+Login karo, site click karo, check karo:
+cards aa rahe hain
+Solar Day Generation graph aa raha hai
+Solar Live Performance graph aa raha hai
+Inverters Live Performance aa raha hai
+Inverter Details table aa rahi hai
+MPPT table sirf allowed sites me aa rahi hai
+Bas. Golden rule: backend sites.js key aur frontend apiSiteId same hone chahiye.
+========================================================================================================================
+
+
+
+
+
+
+3) or jaise kissi kissi sites me aalag aalag cards chahiye and kissi me kuch graph chahiye to kaha change karna padega
+========================================================================================================================
+
+
+Haan, ye possible hai. Iske liye best jagah frontend me site-wise config banana hai, taaki har site ke cards/graphs/tables easily control ho sakein.
+Abhi aapko ye files me change karna padega:
+
+1. Cards hide/show
+File:
+src/utils/dashboardAdapters.js
+Abhi cards yahan map hote hain:
+const mappedCards = [
+  { id: "solar-live", ... },
+  { id: "grid-live", ... },
+  { id: "dg-live", ... },
+  ...
+];
+Aur hide list yahan hai:
+const havellsPlantHiddenCards = new Set([
+  "grid-live",
+  "dg-live",
+  ...
+]);
+Agar site-wise cards chahiye to yahan config bana sakte ho:
+const cardsBySite = {
+  havellsHt: ["solar-live", "generation-today", "generation-month", "generation-life"],
+  ltPlant: ["solar-live", "generation-today", "generation-month"],
+  ehvPlant: ["solar-live", "generation-today"],
+  sricity: ["solar-live", "grid-live", "dg-live", "plant-load"]
+};
+Phir filter:
+const allowedCardIds = cardsBySite[site.apiSiteId];
+
+const visibleCards = allowedCardIds
+  ? mappedCards.filter((card) => allowedCardIds.includes(card.id))
+  : mappedCards;
+
+2. Graph hide/show
+File:
+src/features/dashboard/components/ChartsSection.jsx
+Yahan graph render hote hain:
+const solarGraph = graphs.find((graph) => graph.id === "solar-generation");
+const energyGraph = graphs.find((graph) => graph.id === "energy-sources");
+const otherGraphs = graphs.filter(...);
+Lekin better config dashboardAdapters.js ya new config file me rakho:
+const graphsBySite = {
+  havellsHt: [
+    "solar-generation",
+    "energy-sources",
+    "inverter-live-performance",
+    "inverter-generation"
+  ],
+  ehvPlant: [
+    "solar-generation",
+    "energy-sources"
+  ],
+  ltPlant: [
+    "solar-generation",
+    "energy-sources",
+    "inverter-live-performance"
+  ]
+};
+Graph filter karne ke liye:
+function isGraphAllowed(siteId, graph) {
+  const allowed = graphsBySite[siteId];
+  if (!allowed) return true;
+
+  return allowed.some((id) =>
+    graph.id === id || graph.id.startsWith(`${id}-`)
+  );
+}
+
+3. API call site-wise control
+File:
+src/features/dashboard/DashboardPage.jsx
+Agar kisi site me inverter graph nahi chahiye to uski API call bhi avoid kar sakte ho:
+if (shouldFetchGraph(selectedSite.apiSiteId, "inverter-live-performance")) {
+  dispatch(fetchSiteInverterLiveGraph(selectedSite.id));
+}
+Ye performance ke liye best hoga.
+
+4. MPPT/String Current table
+File:
+src/features/dashboard/components/InverterLiveSection.jsx
+Yahan already control hai:
+const MPPT_TABLE_SITE_IDS = new Set([
+  "havellsHt",
+  "ltPlant",
+  "insPlant",
+  "wire2Plant",
+  "sricity"
+]);
+
+Jis site me MPPT table chahiye, uska apiSiteId add karo. Jis me nahi chahiye, remove karo.
+Best structure
+Main suggest karunga ek new file banao:
+src/config/siteDashboardConfig.js
+Usme rakho:
+export const siteDashboardConfig = {
+  havellsHt: {
+    cards: ["solar-live", "generation-today", "generation-month", "generation-life"],
+    graphs: ["solar-generation", "energy-sources", "inverter-live-performance", "inverter-generation"],
+    tables: ["inverter-details", "mppt"]
+  },
+
+  ehvPlant: {
+    cards: ["solar-live", "generation-today", "generation-month"],
+    graphs: ["solar-generation", "energy-sources"],
+    tables: ["inverter-details"]
+  },
+
+  ltPlant: {
+    cards: ["solar-live", "generation-today", "generation-month", "generation-life"],
+    graphs: ["solar-generation", "energy-sources", "inverter-live-performance"],
+    tables: ["inverter-details", "mppt"]
+  }
+};
+Phir future me new site add karte waqt bas isi config me cards/graphs/tables set karne padenge.
+Short answer:  
+Cards: dashboardAdapters.js
+Graph render: ChartsSection.jsx
+Graph API calls: DashboardPage.jsx
+MPPT tables: InverterLiveSection.jsx
+Best long-term: siteDashboardConfig.js bana lo.
+============================================================================================================================
+
+4) and jaise Sricity bana hai waise hi or iske jaise banana chahe to kya kya karna padega
+===========================================================================================================
+
+Agar Sricity jaisi alag/custom site banani ho, jiska dashboard Havells_HT se different ho, to process ye hai:
+
+1. New data file banao
+Folder:
+src/data/
+Example:
+src/data/newCustomSiteData.js
+Isme site object banao:
+export const newCustomSite = {
+  id: "new-custom-site",
+  apiSiteId: "newCustomSite",
+  name: "New Custom Site",
+  shortName: "NEW_CUSTOM_SITE",
+  location: "City, State",
+  coordinates: { latitude: 0, longitude: 0 },
+  capacity: "1 MWp",
+  status: "active",
+  backendEnabled: true,
+  staticDashboard: false,
+  lastUpdated: "Waiting for live data",
+  weather: { temperature: 0, humidity: 0, condition: "--" },
+  cards: [],
+  graphs: [],
+  inverterLive: null
+};
+Agar abhi backend API nahi hai aur dummy/static dashboard banana hai:
+backendEnabled: false,
+staticDashboard: true,
+cards: [...],
+graphs: [...],
+inverterLive: {...}
+
+2. sitesData.js me import/add karo
+File:
+src/data/sitesData.js
+import { newCustomSite } from "./newCustomSiteData.js";
+Array me add:
+export const sitesData = [
+  ...
+  newCustomSite
+];
+
+3. Backend site config add karo
+File:
+backend/constants/sites.js
+newCustomSite: {
+  siteName: "New Custom Site",
+  tableName: "dynamodb_table_name",
+  deviceId: "device_id"
+}
+
+4. Frontend API enabled set me add karo
+Agar backend APIs same pattern pe chalengi, to apiSiteId add karo:
+Files:
+src/services/havellsApi.js
+src/features/devices/devicesSlice.js
+src/features/dashboard/DashboardPage.jsx
+const HAVELL_PLANT_SITE_IDS = new Set([
+  ...
+  "newCustomSite"
+]);
+
+5. Access/login mapping add karo
+File:
+src/utils/siteAccess.js
+newCustomSite: "newCustomSite",
+havellsNewCustom: "newCustomSite"
+Backend DynamoDB user me:
+{
+  "username": "newCustomUser",
+  "password": "Havells@123",
+  "role": "user",
+  "siteId": "newCustomSite"
+}
+Master user ke siteId set me bhi add kar sakte ho.
+
+6. Custom cards/graphs/tables define karo
+Agar Sricity jaise custom cards chahiye, uske data file me hi define karo:
+cards: [
+  {
+    id: "solar-live",
+    value: "345.05 kW",
+    label: "Solar Plant",
+    note: "Live Generation",
+    tone: "success"
+  }
+]
+Graphs:
+graphs: [
+  {
+    id: "solar-generation",
+    title: "Solar Day Generation",
+    type: "bar",
+    xKey: "date",
+    bars: [{ dataKey: "generation", name: "Solar Plant (kWh)", color: "#16a34a" }],
+    data: [
+      { date: "2026-06-01", generation: 7400 }
+    ]
+  }
+]
+Inverter table:
+inverterLive: {
+  loggerOnline: true,
+  timestamp: "2026-06-25T06:00:00.000Z",
+  summary: {...},
+  groups: [...]
+}
+
+7. MPPT table chahiye to add karo
+File:
+src/features/dashboard/components/InverterLiveSection.jsx
+const MPPT_TABLE_SITE_IDS = new Set([
+  ...
+  "newCustomSite"
+]);
+
+8. Agar custom API response alag hai
+Tab src/utils/dashboardAdapters.js me custom mapper banana padega. Jaise:
+function mapNewCustomSiteCards(response) {
+  return [...]
+}
+Aur devicesSlice.js me siteId ke basis pe use karna padega.
+Short me: Sricity jaisi site banani ho to sabse important files:
+src/data/newCustomSiteData.js
+src/data/sitesData.js
+src/utils/siteAccess.js
+src/services/havellsApi.js
+src/features/devices/devicesSlice.js
+src/features/dashboard/DashboardPage.jsx
+src/features/dashboard/components/InverterLiveSection.jsx
+Agar API same Havells pattern follow karegi, kaam easy hai. Agar API/card/graph format different hoga, tab dashboardAdapters.js me custom mapper add karna padega.
